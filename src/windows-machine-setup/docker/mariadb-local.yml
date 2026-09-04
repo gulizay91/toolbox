@@ -1,0 +1,12 @@
+name: mariadb-local
+
+services:
+  mariadb:
+    image: mariadb:10.5
+    container_name: mariadb-local
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: test
+    command: ["--lower_case_table_names=1"]
+    ports:
+      - "3306:3306"

@@ -1,0 +1,9 @@
+name: consul-local
+
+services:
+  consul:
+    image: hashicorp/consul
+    container_name: consul-local
+    restart: unless-stopped
+    ports:
+      - "8500:8500"
