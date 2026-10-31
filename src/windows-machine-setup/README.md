@@ -26,8 +26,10 @@ Not every developer needs these. Run only the ones you want, via `make <target>`
 | MariaDB, via `docker/mariadb-local.yml` | `scripts/docker-mariadb.ps1` | `make docker-mariadb` |
 | Consul, native CLI + desktop shortcut, see below | `scripts/consul.ps1` | `make consul` |
 | Consul, in Docker instead, via `docker/consul-local.yml` | `scripts/docker-consul.ps1` | `make docker-consul` |
+| Redis, via `docker/redis-local.yml`, no password, on `localhost:6379` | `scripts/docker-redis.ps1` | `make docker-redis` |
 | Oh My Posh, for native PowerShell prompts | `scripts/oh-my-posh.ps1` | `make oh-my-posh` |
 | RedisInsight | `scripts/redisinsight.ps1` | `make redisinsight` |
+| Claude Code status line, see below | `scripts/claude-statusline.ps1` | `make claude-statusline` |
 
 EventStore is intentionally not included yet.
 
@@ -37,10 +39,12 @@ EventStore is intentionally not included yet.
 make docker-elastic-kibana-stop   # stop, keep the containers
 make docker-mariadb-stop
 make docker-consul-stop
+make docker-redis-stop
 
 make docker-elastic-kibana-down   # remove the containers (Elasticsearch's data survives, it's on the esdata1 volume)
 make docker-mariadb-down
 make docker-consul-down
+make docker-redis-down            # Redis keeps its data, it's on the redis-local-data volume
 ```
 
 ## Usage
@@ -83,6 +87,12 @@ Both expose the UI at http://localhost:8500.
 
 `config/nuget-sources.psd1` already has the `GiGBettingCloudNuget` feed configured. Add more entries there if you need additional feeds.
 
+## Claude Code status line
+
+`claude-statusline/` holds a two-line status line for Claude Code (model, dir, repo, branch, context and usage bars), see `claude-statusline/README.md` for what it shows.
+
+`scripts/claude-statusline.ps1` copies both `.sh` files into `%USERPROFILE%\.claude\` with LF endings, then adds the `statusLine` and `PostToolUse` hook entries to `settings.json`. Existing `PostToolUse` hooks are kept. A different `statusLine` is replaced. The previous file is saved as `settings.json.bak`. Restart Claude Code afterwards.
+
 ## Things that need a manual follow-up
 
 - **First-ever WSL install** on a machine usually needs one reboot before the Ubuntu user can be created. If the WSL step errors out, reboot and re-run it, already-completed parts are skipped automatically.
@@ -108,12 +118,21 @@ machine-setup/
     docker-mariadb.ps1            # optional
     consul.ps1                    # optional
     docker-consul.ps1             # optional
+    docker-redis.ps1              # optional
     oh-my-posh.ps1                # optional
     redisinsight.ps1              # optional
+    claude-statusline.ps1         # optional
   config/
     nuget-sources.psd1          # edit this with your feed(s)
   docker/
     elastic-kibana-local.yml    # Elasticsearch + Kibana
     mariadb-local.yml           # MariaDB
     consul-local.yml            # Consul
+    redis-local.yml             # Redis
+  claude-statusline/
+    statusline-command.sh       # Claude Code status line
+    hooks/
+      statusline-track-repo.sh  # optional PostToolUse hook
+    settings-snippet.json       # merge into ~/.claude/settings.json
+    README.md                   # install steps
 ```

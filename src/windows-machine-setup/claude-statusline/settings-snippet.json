@@ -1,0 +1,21 @@
+{
+  "statusLine": {
+    "type": "command",
+    "command": "bash \"C:/Users/<your-username>/.claude/statusline-command.sh\""
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Read|Edit|Write|NotebookEdit|Glob|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"C:/Users/<your-username>/.claude/hooks/statusline-track-repo.sh\"",
+            "timeout": 10,
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}
