@@ -11,7 +11,10 @@ while (-not $WslUsername) {
     $WslUsername = Read-Host "WSL username"
 }
 
+# wsl writes to stderr when it isn't installed yet, and 'Stop' turns that into a crash
+$ErrorActionPreference = 'Continue'
 $distroList = (wsl -l -q 2>$null | Out-String) -replace "`0", ""
+$ErrorActionPreference = 'Stop'
 
 if ($distroList -notmatch 'Ubuntu') {
     Write-Host "  Installing WSL + Ubuntu (a reboot may be required after this)..."
@@ -24,8 +27,12 @@ if ($distroList -notmatch 'Ubuntu') {
     Write-Skip "Ubuntu WSL distro already registered"
 }
 
+# same here, id -u writes to stderr when the user doesn't exist yet
+$ErrorActionPreference = 'Continue'
 $null = wsl -d Ubuntu -u root -- bash -c "id -u $WslUsername" 2>&1
-if ($LASTEXITCODE -eq 0) {
+$userExists = $LASTEXITCODE -eq 0
+$ErrorActionPreference = 'Stop'
+if ($userExists) {
     Write-Skip "WSL user '$WslUsername' already exists"
 } else {
     Write-Host "  First launch of Ubuntu, this may take a minute..."

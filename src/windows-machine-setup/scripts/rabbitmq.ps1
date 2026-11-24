@@ -43,7 +43,9 @@ if ($rabbitMqService) {
     Invoke-WebRequest -Uri $downloadUrl -OutFile $installerPath
 
     Write-Host "  Running RabbitMQ installer silently..."
-    Start-Process -FilePath $installerPath -ArgumentList '/S' -Wait
+    # -Wait would also wait for epmd, which the installer leaves running for good
+    $installer = Start-Process -FilePath $installerPath -ArgumentList '/S' -PassThru
+    $installer.WaitForExit()
     Remove-Item $installerPath -Force
 
     $rabbitMqService = Get-Service -Name 'RabbitMQ' -ErrorAction SilentlyContinue
@@ -59,6 +61,19 @@ if (-not $sbinDir) {
 }
 $env:Path = "$($sbinDir.FullName);$env:Path"
 
+# the service runs as LocalSystem with its own cookie, rabbitmqctl reads the one in your profile
+# they have to match or the CLI can't talk to the node
+$serviceCookie = "$env:SystemRoot\System32\config\systemprofile\.erlang.cookie"
+$userCookie = "$env:USERPROFILE\.erlang.cookie"
+if (Test-Path $serviceCookie) {
+    if (-not (Test-Path $userCookie) -or (Get-FileHash $serviceCookie).Hash -ne (Get-FileHash $userCookie).Hash) {
+        Copy-Item $serviceCookie $userCookie -Force
+        Write-Ok "Erlang cookie copied from the RabbitMQ service to $userCookie"
+    }
+}
+
+# rabbitmqctl writes to stderr while the node is still booting, don't let 'Stop' end the retry loop
+$ErrorActionPreference = 'Continue'
 Write-Host "  Waiting for the RabbitMQ service to become responsive..."
 $ready = $false
 for ($i = 0; $i -lt 10; $i++) {
@@ -69,6 +84,7 @@ for ($i = 0; $i -lt 10; $i++) {
     }
     Start-Sleep -Seconds 3
 }
+$ErrorActionPreference = 'Stop'
 if (-not $ready) {
     throw "RabbitMQ service did not become responsive in time"
 }
@@ -76,7 +92,9 @@ if (-not $ready) {
 Write-Host "  Enabling the management plugin..."
 rabbitmq-plugins enable rabbitmq_management | Out-Null
 
+$ErrorActionPreference = 'Continue'
 $existingUsers = rabbitmqctl list_users 2>$null
+$ErrorActionPreference = 'Stop'
 if ($existingUsers -match '^rabbitmq\s') {
     Write-Skip "RabbitMQ user 'rabbitmq' already exists"
 } else {

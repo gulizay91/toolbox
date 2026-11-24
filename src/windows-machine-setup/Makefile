@@ -1,10 +1,10 @@
 POWERSHELL := powershell.exe -NoProfile -ExecutionPolicy Bypass
 
-.PHONY: setup wsl zsh rabbitmq git-config nuget docker-elastic-kibana docker-mariadb docker-consul docker-redis oh-my-posh consul redisinsight claude-statusline \
-	docker-elastic-kibana-stop docker-mariadb-stop docker-consul-stop docker-redis-stop \
-	docker-elastic-kibana-down docker-mariadb-down docker-consul-down docker-redis-down
+.PHONY: setup wsl zsh rabbitmq git-config nuget docker-elastic-kibana docker-mariadb docker-consul docker-redis docker-eventstore oh-my-posh consul redisinsight claude-statusline terminal-stats keep-awake \
+	docker-elastic-kibana-stop docker-mariadb-stop docker-consul-stop docker-redis-stop docker-eventstore-stop \
+	docker-elastic-kibana-down docker-mariadb-down docker-consul-down docker-redis-down docker-eventstore-down
 
-# Git + .NET 8 SDK + Docker Desktop. Must run from an elevated (Administrator) shell.
+# Git + .NET 8 SDK + .NET 10 SDK + Docker Desktop + Python. Must run from an elevated (Administrator) shell.
 setup:
 	$(POWERSHELL) -File default-setup.ps1
 
@@ -36,6 +36,9 @@ docker-consul:
 docker-redis:
 	$(POWERSHELL) -File scripts/docker-redis.ps1
 
+docker-eventstore:
+	$(POWERSHELL) -File scripts/docker-eventstore.ps1
+
 oh-my-posh:
 	$(POWERSHELL) -File scripts/oh-my-posh.ps1
 
@@ -47,6 +50,12 @@ redisinsight:
 
 claude-statusline:
 	$(POWERSHELL) -File scripts/claude-statusline.ps1
+
+terminal-stats:
+	$(POWERSHELL) -File scripts/terminal-stats.ps1
+
+keep-awake:
+	$(POWERSHELL) -File scripts/keep-awake.ps1
 
 # Stop containers, keep them (fast to start again). Runs docker directly, no PowerShell needed.
 docker-elastic-kibana-stop:
@@ -61,6 +70,9 @@ docker-consul-stop:
 docker-redis-stop:
 	docker stop redis-local
 
+docker-eventstore-stop:
+	docker stop eventstore-local
+
 # Remove containers entirely (elasticsearch keeps its data, it's on the esdata1 volume).
 docker-elastic-kibana-down:
 	docker compose -f docker/elastic-kibana-local.yml down
@@ -73,3 +85,6 @@ docker-consul-down:
 
 docker-redis-down:
 	docker compose -f docker/redis-local.yml down
+
+docker-eventstore-down:
+	docker compose -f docker/eventstore-local.yml down

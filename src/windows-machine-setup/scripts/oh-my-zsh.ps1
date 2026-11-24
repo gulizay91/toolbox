@@ -34,7 +34,9 @@ sed -i 's/ZSH_THEME="robbyrussell"/ZSH_THEME="powerlevel10k\/powerlevel10k"/' "$
 sudo chsh -s "$(which zsh)" "$USER"
 '@
 
-wsl -d Ubuntu -u $WslUsername -- bash -c $installScript
+# PowerShell 5.1 mangles embedded quotes in native args, so ship the script as base64
+$encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($installScript -replace "`r", '')))
+wsl -d Ubuntu -u $WslUsername -- bash -c "echo $encoded | base64 -d | bash"
 if ($LASTEXITCODE -ne 0) {
     throw "Oh My Zsh / Powerlevel10k install failed"
 }

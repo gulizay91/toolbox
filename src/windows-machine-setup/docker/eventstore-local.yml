@@ -1,0 +1,15 @@
+name: eventstore-local
+
+services:
+  eventstore:
+    image: eventstore/eventstore:24.10.9
+    container_name: eventstore-local
+    restart: unless-stopped
+    command: ["--insecure", "--run-projections=All", "--enable-atom-pub-over-http"]
+    ports:
+      - "2113:2113"
+    volumes:
+      - eventstore-local-data:/var/lib/eventstore
+
+volumes:
+  eventstore-local-data:

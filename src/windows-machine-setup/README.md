@@ -8,6 +8,7 @@ The baseline every developer needs:
 
 - Git
 - .NET 8 SDK
+- .NET 10 SDK
 - Docker Desktop
 - Python 3.13
 
@@ -27,11 +28,12 @@ Not every developer needs these. Run only the ones you want, via `make <target>`
 | Consul, native CLI + desktop shortcut, see below | `scripts/consul.ps1` | `make consul` |
 | Consul, in Docker instead, via `docker/consul-local.yml` | `scripts/docker-consul.ps1` | `make docker-consul` |
 | Redis, via `docker/redis-local.yml`, no password, on `localhost:6379` | `scripts/docker-redis.ps1` | `make docker-redis` |
+| EventStore `24.10.9`, via `docker/eventstore-local.yml`, insecure (no login), UI on http://localhost:2113 | `scripts/docker-eventstore.ps1` | `make docker-eventstore` |
 | Oh My Posh, for native PowerShell prompts | `scripts/oh-my-posh.ps1` | `make oh-my-posh` |
 | RedisInsight | `scripts/redisinsight.ps1` | `make redisinsight` |
 | Claude Code status line, see below | `scripts/claude-statusline.ps1` | `make claude-statusline` |
-
-EventStore is intentionally not included yet.
+| Live CPU, RAM, disk and network in the PowerShell tab title, see below | `scripts/terminal-stats.ps1` | `make terminal-stats` |
+| Desktop shortcut that nudges the mouse every minute so the screen doesn't lock, see below | `scripts/keep-awake.ps1` | `make keep-awake` |
 
 ### Stopping the Docker stacks
 
@@ -40,20 +42,31 @@ make docker-elastic-kibana-stop   # stop, keep the containers
 make docker-mariadb-stop
 make docker-consul-stop
 make docker-redis-stop
+make docker-eventstore-stop
 
 make docker-elastic-kibana-down   # remove the containers (Elasticsearch's data survives, it's on the esdata1 volume)
 make docker-mariadb-down
 make docker-consul-down
 make docker-redis-down            # Redis keeps its data, it's on the redis-local-data volume
+make docker-eventstore-down       # EventStore keeps its data, it's on the eventstore-local-data volume
 ```
 
 ## Usage
 
 Open a terminal **as Administrator**. Winget, WSL, RabbitMQ's service, and Docker Desktop's install all need elevation.
 
+On a fresh machine, install WSL first. Docker Desktop runs on the WSL2 backend and won't start without it. Check with `wsl --status`. If it says WSL isn't installed, run one of these, then reboot:
+
+```powershell
+wsl --install --no-distribution  # WSL only, enough for Docker
+.\machine-setup\scripts\wsl-ubuntu.ps1  # or WSL + Ubuntu, if you also want a Linux shell
+```
+
+Then run the setup:
+
 ```powershell
 cd machine-setup
-.\default-setup.ps1              # the default 4 packages
+.\default-setup.ps1              # the default 5 packages
 .\scripts\rabbitmq.ps1           # or any one optional step directly
 ```
 
@@ -85,7 +98,7 @@ Both expose the UI at http://localhost:8500.
 
 ## Before running the NuGet step
 
-`config/nuget-sources.psd1` already has the `GiGBettingCloudNuget` feed configured. Add more entries there if you need additional feeds.
+Add entries to `config/nuget-sources.psd1` if you need additional feeds.
 
 ## Claude Code status line
 
@@ -93,18 +106,50 @@ Both expose the UI at http://localhost:8500.
 
 `scripts/claude-statusline.ps1` copies both `.sh` files into `%USERPROFILE%\.claude\` with LF endings, then adds the `statusLine` and `PostToolUse` hook entries to `settings.json`. Existing `PostToolUse` hooks are kept. A different `statusLine` is replaced. The previous file is saved as `settings.json.bak`. Restart Claude Code afterwards.
 
+## Terminal stats
+
+`terminal-stats/terminal-stats.ps1` shows live machine usage in the PowerShell tab title, refreshed every 2 seconds:
+
+```
+CPU 45/6% RAM 58% DSK 3% ↓1.2 ↑0.3 Mb
+```
+
+- `CPU 45/6%`: the first number is the value Task Manager shows (`% Processor Utility`). It also counts how fast the CPU is clocked compared to its base speed, so on laptops with a low base clock it can read far higher than the actual load, up to 100% while little is running.
+- The second number is the share of time the CPU cores were actually busy (`% Processor Time`). When the first is high but the second is low, nothing is overloading the machine.
+- `RAM` is memory in use, `DSK` is disk active time, `↓ ↑` is download/upload in Mbit/s on the busiest network adapter.
+
+Windows Terminal cuts long tab titles short. To see the whole line, set Settings > Appearance > Tab width mode to "Title length" (`"tabWidthMode": "titleLength"` in `settings.json`).
+
+`scripts/terminal-stats.ps1` copies the script to `%USERPROFILE%\.terminal-stats\` and adds one line to your PowerShell profile that loads it. Open a new PowerShell tab afterwards. To try it in the current tab only, without installing, dot-source it: `. .\terminal-stats\terminal-stats.ps1`.
+
+- Only interactive console sessions start it, scripts and `-Command` runs are skipped.
+- RAM shows as soon as the prompt appears, the other values follow about 2 seconds later.
+- While a command runs, a program that sets its own tab title (Claude Code, for example) keeps it, the stats come back at the next prompt.
+- The window title an Oh My Posh theme sets is dropped, so it doesn't overwrite the stats at every prompt.
+- It reads Windows performance counters, about 0.01% CPU and 10-25 MB RAM per open tab.
+- Counter names are English, so it needs an English Windows display language.
+- To remove it, delete the `terminal-stats` line from your profile (`notepad $PROFILE`).
+
+## Keep awake
+
+`scripts/keep-awake.ps1` adds a `kp.lnk` desktop shortcut that runs `keep-awake/keep-awake-loop.ps1`. The loop moves the mouse 25 pixels right and back every 60 seconds, so the screen doesn't lock. Double-click to start, close the window to stop.
+
+- It doesn't start by itself after a reboot, double-click the shortcut again.
+- The shortcut points at the script inside this repo. If you move the repo, delete `kp.lnk` and re-run the script.
+- To remove it, delete `kp.lnk` from the desktop. Nothing else is installed.
+
 ## Things that need a manual follow-up
 
 - **First-ever WSL install** on a machine usually needs one reboot before the Ubuntu user can be created. If the WSL step errors out, reboot and re-run it, already-completed parts are skipped automatically.
 - **Powerlevel10k** runs its `p10k configure` wizard the first time you open a zsh terminal in WSL, that part is interactive by design.
 - **Oh My Posh** needs your terminal's font set to `MesloLGM Nerd Font Mono` to render correctly, that's a terminal setting, not something the script can set.
-- **Docker Desktop** may prompt for a restart or WSL2 backend setup on its very first launch.
+- **Docker Desktop** needs WSL installed first, see [Usage](#usage). Without it, its first launch stops at a "Windows Subsystem for Linux must be updated" prompt.
 
 ## Layout
 
 ```
 machine-setup/
-  default-setup.ps1              # default: Git, .NET SDK, Docker Desktop, Python
+  default-setup.ps1              # default: Git, .NET 8 + 10 SDKs, Docker Desktop, Python
   Makefile
   scripts/
     common.ps1                   # shared helper functions
@@ -119,9 +164,12 @@ machine-setup/
     consul.ps1                    # optional
     docker-consul.ps1             # optional
     docker-redis.ps1              # optional
+    docker-eventstore.ps1         # optional
     oh-my-posh.ps1                # optional
     redisinsight.ps1              # optional
     claude-statusline.ps1         # optional
+    terminal-stats.ps1            # optional
+    keep-awake.ps1                # optional
   config/
     nuget-sources.psd1          # edit this with your feed(s)
   docker/
@@ -129,10 +177,15 @@ machine-setup/
     mariadb-local.yml           # MariaDB
     consul-local.yml            # Consul
     redis-local.yml             # Redis
+    eventstore-local.yml        # EventStore
   claude-statusline/
     statusline-command.sh       # Claude Code status line
     hooks/
       statusline-track-repo.sh  # optional PostToolUse hook
     settings-snippet.json       # merge into ~/.claude/settings.json
     README.md                   # install steps
+  terminal-stats/
+    terminal-stats.ps1          # live usage in the PowerShell tab title
+  keep-awake/
+    keep-awake-loop.ps1         # nudges the mouse every minute
 ```
