@@ -416,30 +416,44 @@ if [ -n "$duration_ms" ]; then
   fi
 fi
 
-# Block-character progress bar (no '#'/'-' ASCII). Every cell is painted with a
-# character from the shade ramp - light shade for untouched, then medium and dark
-# shade for a cell that is partway filled, then the full block - so the bar reads
-# as one continuous strip. Partial-width glyphs (the left-eighth blocks) were the
-# obvious alternative but leave the rest of their cell blank, which draws as a gap
-# between the solid head of the bar and the shaded tail.
+# Block-character progress bar (no '#'/'-' ASCII). Filled cells take the bar's own
+# color and the rest is a track in a dark shade of it, so the bar reads as one
+# continuous strip. A cell that is partway filled is a left-aligned partial block
+# painted over a track-colored background, which leaves no gap between the head of
+# the bar and the track.
 #
-# The three-per-cell ramp puts the resolution at ~4% rather than a cell's 12.5%,
-# which is what keeps a 1% reading a faint tick instead of a whole solid block.
+# The shade characters (U+2591 to U+2593) are avoided on purpose: iTerm2 draws the
+# solid blocks itself to fill the cell exactly but takes the shades from the font,
+# whose metrics rarely match the cell, so the shaded part sits visibly off the
+# solid part.
+#
+# The three steps per cell put the resolution at ~4% rather than a cell's 12.5%,
+# which is what keeps a 1% reading a thin tick instead of a whole solid block.
 BAR_WIDTH=8
 FILLED_CH='\xe2\x96\x88'  # U+2588 full block
-EMPTY_CH='\xe2\x96\x91'   # U+2591 light shade
+BACKGROUND_OFF='\033[49m'
 # Partway cells, indexed by how many thirds of the cell are filled. Index 0 is
 # unused: a zero remainder means the cell is simply empty.
 PARTIAL_CH=(
   ''
-  '\xe2\x96\x92'  # U+2592 medium shade
-  '\xe2\x96\x93'  # U+2593 dark shade
+  '\xe2\x96\x8d'  # U+258D left three eighths block
+  '\xe2\x96\x8b'  # U+258B left five eighths block
 )
 
+# 256-color index of the unfilled part: a dark shade of the color the bar has
+track_color() {
+  case "$(bar_color "$1")" in
+    "$RED") printf '52' ;;
+    "$YELLOW") printf '58' ;;
+    *) printf '22' ;;
+  esac
+}
+
 make_bar() {
-  local pct=$1 width=$BAR_WIDTH steps units full part drawn bar i
+  local pct=$1 width=$BAR_WIDTH steps units full part drawn bar i track
   [ "$pct" -lt 0 ] && pct=0
   [ "$pct" -gt 100 ] && pct=100
+  track=$(track_color "$pct")
   steps=$((width * 3))
   # Nearest step rather than truncating, which reported up to a full cell low
   units=$(( (pct * steps + 50) / 100 ))
@@ -454,12 +468,14 @@ make_bar() {
   while [ "$i" -lt "$full" ]; do bar="${bar}${FILLED_CH}"; i=$((i + 1)); done
   drawn=$full
   if [ "$part" -gt 0 ]; then
-    bar="${bar}${PARTIAL_CH[$part]}"
+    bar="${bar}\033[48;5;${track}m${PARTIAL_CH[$part]}${BACKGROUND_OFF}"
     drawn=$((drawn + 1))
   fi
-  # Pad to a constant width so the segments after the bar never shift around
+  # Pad to a constant width so the segments after the bar never shift around. The
+  # track color is left on: every caller resets right after the bar.
+  bar="${bar}\033[38;5;${track}m"
   i=$drawn
-  while [ "$i" -lt "$width" ]; do bar="${bar}${EMPTY_CH}"; i=$((i + 1)); done
+  while [ "$i" -lt "$width" ]; do bar="${bar}${FILLED_CH}"; i=$((i + 1)); done
   printf '%b' "$bar"
 }
 

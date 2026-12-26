@@ -4,7 +4,7 @@ A two-line status line for Claude Code:
 
 ```
 Opus 5.5 | ~/Bitbucket/some-repo | owner/some-repo | Branch feature/SPORTX-1234
-Context ███▒░░░░ 38% | Session █░░░░░░░ 12% ⏱  3h41m | Weekly ██▓░░░░░ 30% ⏱  tomorrow 09:00 | Effort high | Think OFF | Tokens 15.5k | 12m 34s
+Context ███░░░░░ 38% | Session █░░░░░░░ 12% ⏱  3h41m | Weekly ██▍░░░░░ 30% ⏱  tomorrow 09:00 | Effort high | Think OFF | Tokens 15.5k | 12m 34s
 ```
 
 **Line 1:** model, current directory, repo (`owner/name` from the origin remote) and branch.
@@ -16,6 +16,7 @@ Context ███▒░░░░ 38% | Session █░░░░░░░ 12% ⏱ 
 **Line 2:** context window used, 5-hour session usage with time until reset, 7-day usage with the date it resets, effort level, thinking on/off, session tokens and session duration.
 
 - The bars turn green, then yellow above 60%, then red above 85%.
+- The unfilled part of a bar is a solid, darker shade of the bar's color. The sample above has no color, so it shows that part as `░`.
 - `~` before a usage percentage means the value was carried over from an earlier session. It is replaced once the first response comes in.
 - Markers appear for fast mode (⚡), extended thinking (🧠) and a non-default output style (🎨).
 
